@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -23,14 +24,21 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                LoginScreen()
+                var currentScreen by remember { mutableStateOf("login") }
+
+                when (currentScreen) {
+                    "login" -> LoginScreen(
+                        onLoginSuccess = { currentScreen = "dashboard" }
+                    )
+                    "dashboard" -> DashboardScreen()
+                }
             }
         }
     }
 }
 
 @Composable
-fun LoginScreen() {
+fun LoginScreen(onLoginSuccess: () -> Unit) {
     val port = 5087
 
     var email by remember { mutableStateOf("") }
@@ -63,19 +71,27 @@ fun LoginScreen() {
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 scope.launch(Dispatchers.IO) {
-                    message = runCatching {
+                    val result = runCatching {
                         val conn = (URL("http://10.0.2.2:$port/api/auth/login").openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
                             setRequestProperty("Content-Type", "application/json")
                             doOutput = true
                             outputStream.use { it.write("""{"email":"$email","password":"$password"}""".toByteArray()) }
                         }
-                        when (conn.responseCode) {
-                            200 -> "Login berhasil"
-                            401 -> "Email atau password salah"
-                            else -> "Error: ${conn.responseCode}"
+                        conn.responseCode
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        result.onSuccess { code ->
+                            when (code) {
+                                200 -> onLoginSuccess()
+                                401 -> message = "Email atau password salah"
+                                else -> message = "Error: $code"
+                            }
+                        }.onFailure {
+                            message = "Gagal: ${it.message}"
                         }
-                    }.getOrElse { "Gagal: ${it.message}" }
+                    }
                 }
             }
         ) {
@@ -84,6 +100,52 @@ fun LoginScreen() {
 
         if (message.isNotEmpty()) {
             Text(message)
+        }
+    }
+}
+
+@Composable
+fun DashboardScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = {},
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("tombol")
+            }
+            Button(
+                onClick = {},
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("tombol")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = {},
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("tombol")
+            }
+            Button(
+                onClick = {},
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("tombol")
+            }
         }
     }
 }
